@@ -1,11 +1,11 @@
 from pydantic import BaseModel, Field
-from typing import Literal
+from typing import Literal, Optional
 
 
 class RefundRequest(BaseModel):
     """
     Domain-level input contract for refund abuse prediction.
-    Must match feature schema used during model training.
+    Keep this only if some internal service still uses it.
     """
 
     total_orders: int = Field(..., ge=0)
@@ -25,3 +25,36 @@ class RefundRequest(BaseModel):
     repeated_reason_flag: Literal[0, 1]
     prior_fraud_flag: Literal[0, 1]
     high_risk_return_reason_flag: Literal[0, 1]
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class RequestOtpRequest(BaseModel):
+    email: str
+
+
+class VerifyOtpLoginRequest(BaseModel):
+    email: str
+    otp: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    otp: str
+    new_password: str
+
+
+class AuthResponse(BaseModel):
+    success: bool
+    message: str
+    access_token: Optional[str] = None
+    token_type: Optional[str] = None
+    username: Optional[str] = None
+    email: Optional[str] = None

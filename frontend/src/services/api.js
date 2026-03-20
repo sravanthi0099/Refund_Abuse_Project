@@ -1,61 +1,77 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import axios from "axios";
 
-function authHeaders() {
-  const token = localStorage.getItem("token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
-export async function apiGet(path) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: "GET",
-    headers: {
-      accept: "application/json",
-      ...authHeaders(),
-    },
-  });
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "GET failed");
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("access_token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
+  return config;
+});
 
-  return res.json();
-}
+export const authApi = {
+  login: async (email, password) => {
+    const res = await api.post("/auth/login", { email, password });
+    return res.data;
+  },
 
-export async function apiPost(path, body) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      accept: "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify(body || {}),
-  });
+  requestLoginOtp: async (email) => {
+    const res = await api.post("/auth/request-login-otp", { email });
+    return res.data;
+  },
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "POST failed");
-  }
+  verifyLoginOtp: async (email, otp) => {
+    const res = await api.post("/auth/verify-login-otp", { email, otp });
+    return res.data;
+  },
 
-  return res.json();
-}
+  forgotPassword: async (email) => {
+    const res = await api.post("/auth/forgot-password", { email });
+    return res.data;
+  },
 
-export async function apiPut(path, body) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      accept: "application/json",
-      ...authHeaders(),
-    },
-    body: JSON.stringify(body || {}),
-  });
+  resetPassword: async (email, otp, newPassword) => {
+    const res = await api.post("/auth/reset-password", {
+      email,
+      otp,
+      new_password: newPassword,
+    });
+    return res.data;
+  },
+};
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "PUT failed");
-  }
+export const predictionApi = {
+  predict: async (payload) => {
+    const res = await api.post("/predict", payload);
+    return res.data;
+  },
 
-  return res.json();
-}
+  getHistory: async (limit = 20) => {
+    const res = await api.get(`/history?limit=${limit}`);
+    return res.data;
+  },
+
+  getMetrics: async () => {
+    const res = await api.get("/metrics");
+    return res.data;
+  },
+
+  updateDecision: async (predictionId, status, note = "") => {
+    const res = await api.put(`/decision/${predictionId}`, {
+      status,
+      note,
+    });
+    return res.data;
+  },
+};
+
+export default api;

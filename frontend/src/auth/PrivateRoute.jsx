@@ -1,13 +1,15 @@
-import React from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 export default function PrivateRoute({ children }) {
-  const { isAuthed } = useAuth();
-  const location = useLocation();
+  const { isAuthenticated, loading } = useAuth();
 
-  if (!isAuthed) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (loading) {
+    return <div style={{ padding: "24px" }}>Loading...</div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
   }
 
   return children;

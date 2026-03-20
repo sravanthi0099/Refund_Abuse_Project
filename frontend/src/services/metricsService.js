@@ -1,5 +1,5 @@
-import { apiGet } from "./api";
+import { predictionApi } from "./api";
 
-export async function getMetrics() {
-  return apiGet("/metrics");
-}
+export const getMetrics = () => {
+  return predictionApi.getMetrics();
+};

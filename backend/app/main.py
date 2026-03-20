@@ -7,7 +7,7 @@ import sqlite3
 import json
 
 from backend.app.services.fraud_predictor import predict_fraud
-from backend.app.auth import authenticate_admin, create_access_token, get_current_admin
+from backend.app.auth import router as auth_router, get_current_admin, init_auth_db
 
 app = FastAPI(
     title="Refund Abuse Detection API",
@@ -16,7 +16,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:5173",
+        "https://refund-abuse-project.vercel.app"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -96,14 +99,14 @@ class CasePredictionRequest(BaseModel):
     customer_message: str = ""
 
 
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-
-
 class DecisionRequest(BaseModel):
     status: str
     note: str = ""
+
+
+@app.on_event("startup")
+def startup_event():
+    init_auth_db()
 
 
 @app.get("/")
@@ -115,28 +118,18 @@ def root():
 def health():
     model_exists = Path("backend/models/xgboost_model.pkl").exists()
     db_exists = Path("backend/data/predictions.db").exists()
+    auth_db_exists = Path("backend/data/auth.db").exists()
 
     return {
         "status": "ok",
         "api": "running",
         "model_loaded": model_exists,
-        "database_ready": db_exists
+        "database_ready": db_exists,
+        "auth_database_ready": auth_db_exists
     }
 
 
-@app.post("/auth/login")
-def login(body: LoginRequest):
-    if not authenticate_admin(body.username, body.password):
-        return {"ok": False, "message": "Invalid credentials"}
-
-    token = create_access_token({"sub": body.username, "role": "admin"})
-    return {
-        "ok": True,
-        "message": "Login successful",
-        "role": "admin",
-        "access_token": token,
-        "token_type": "bearer"
-    }
+app.include_router(auth_router)
 
 
 @app.post("/predict")

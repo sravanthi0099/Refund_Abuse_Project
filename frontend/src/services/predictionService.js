@@ -1,9 +1,9 @@
-import { apiPost, apiPut } from "./api";
+import { predictionApi } from "./api";
 
-export async function predictRefund(payload) {
-  return apiPost("/predict", payload);
-}
+export const predictRefund = (payload) => {
+  return predictionApi.predict(payload);
+};
 
-export async function setAdminDecision(predictionId, status, note = "") {
-  return apiPut(`/decision/${predictionId}`, { status, note });
-}
+export const setAdminDecision = (predictionId, status, note = "") => {
+  return predictionApi.updateDecision(predictionId, status, note);
+};

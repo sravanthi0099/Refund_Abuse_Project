@@ -1,5 +1,5 @@
-import { apiGet } from "./api";
+import { predictionApi } from "./api";
 
-export async function getHistory(limit = 100) {
-  return apiGet(`/history?limit=${limit}`);
-}
+export const getHistory = (limit = 20) => {
+  return predictionApi.getHistory(limit);
+};
