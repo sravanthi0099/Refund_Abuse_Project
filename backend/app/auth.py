@@ -10,6 +10,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from pathlib import Path
 
+import requests
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -23,7 +24,8 @@ from backend.app.domain.schemas import (
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    BASE_DIR = Path(__file__).resolve().parents[1]   # backend/
+    load_dotenv(BASE_DIR / ".env")
 except Exception:
     pass
 
@@ -104,12 +106,95 @@ def get_current_admin(credentials: HTTPAuthorizationCredentials = Depends(securi
     return user
 
 
-def send_email_otp(to_email: str, subject: str, otp: str, purpose: str):
+def send_email_via_brevo_api(to_email: str, subject: str, otp: str, purpose: str):
+    brevo_api_key = os.getenv("BREVO_API_KEY")
+    mail_from = os.getenv("MAIL_FROM")
+    sender_name = os.getenv("MAIL_SENDER_NAME", "RefundGuard")
+
+    if not brevo_api_key or not mail_from:
+        raise HTTPException(
+            status_code=500,
+            detail="BREVO_API_KEY or MAIL_FROM is not configured.",
+        )
+
+    html_body = f"""
+    <html>
+      <body>
+        <h2>RefundGuard Verification</h2>
+        <p>You requested <b>{purpose}</b>.</p>
+        <p>Your OTP is:</p>
+        <h1 style="letter-spacing: 4px;">{otp}</h1>
+        <p>This OTP expires in {OTP_EXPIRY_MINUTES} minutes.</p>
+        <p>If you did not request this, please ignore this email.</p>
+      </body>
+    </html>
+    """
+
+    payload = {
+        "sender": {
+            "name": sender_name,
+            "email": mail_from
+        },
+        "to": [
+            {
+                "email": to_email
+            }
+        ],
+        "subject": subject,
+        "htmlContent": html_body,
+    }
+
+    headers = {
+        "accept": "application/json",
+        "api-key": brevo_api_key,
+        "content-type": "application/json",
+    }
+
+    print("Using Brevo API to send email")
+    print("MAIL_FROM:", mail_from)
+    print("Sending OTP email to:", to_email)
+
+    try:
+        response = requests.post(
+            "https://api.brevo.com/v3/smtp/email",
+            json=payload,
+            headers=headers,
+            timeout=30,
+        )
+
+        if response.status_code >= 400:
+            print("BREVO ERROR:", response.status_code, response.text)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Brevo email failed: {response.text}",
+            )
+
+        print("Email sent successfully via Brevo API.")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        print("BREVO API ERROR:", str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=f"Email sending failed: {str(e)}",
+        )
+
+
+def send_email_via_smtp(to_email: str, subject: str, otp: str, purpose: str):
     smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER")
     smtp_pass = os.getenv("SMTP_PASS")
     mail_from = os.getenv("MAIL_FROM", smtp_user)
+
+    print("Using SMTP to send email")
+    print("SMTP_HOST:", smtp_host)
+    print("SMTP_PORT:", smtp_port)
+    print("SMTP_USER:", smtp_user)
+    print("MAIL_FROM:", mail_from)
+    print("SMTP_PASS exists:", bool(smtp_pass))
+    print("Sending OTP email to:", to_email)
 
     if not smtp_user or not smtp_pass:
         raise HTTPException(
@@ -136,10 +221,30 @@ def send_email_otp(to_email: str, subject: str, otp: str, purpose: str):
     msg["To"] = to_email
     msg.attach(MIMEText(html_body, "html"))
 
-    with smtplib.SMTP(smtp_host, smtp_port) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_pass)
-        server.sendmail(mail_from, to_email, msg.as_string())
+    try:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.sendmail(mail_from, to_email, msg.as_string())
+            print("Email sent successfully via SMTP.")
+    except Exception as e:
+        print("SMTP EMAIL ERROR:", str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=f"Email sending failed: {str(e)}"
+        )
+
+
+def send_email_otp(to_email: str, subject: str, otp: str, purpose: str):
+    brevo_api_key = os.getenv("BREVO_API_KEY")
+
+    # Production-safe path: if Brevo API key exists, use API
+    if brevo_api_key:
+        send_email_via_brevo_api(to_email, subject, otp, purpose)
+        return
+
+    # Local fallback: use SMTP
+    send_email_via_smtp(to_email, subject, otp, purpose)
 
 
 def init_auth_db():
