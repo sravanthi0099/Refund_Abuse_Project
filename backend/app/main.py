@@ -8,6 +8,9 @@ import json
 
 from backend.app.services.fraud_predictor import predict_fraud
 from backend.app.auth import router as auth_router, get_current_admin, init_auth_db
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = FastAPI(
     title="Refund Abuse Detection API",
@@ -18,8 +21,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "https://refund-abuse-project.vercel.app"
+        "https://refund-abuse-project.vercel.app",
     ],
+    allow_origin_regex=r"https://refund-abuse-project.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
